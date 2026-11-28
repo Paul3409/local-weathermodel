@@ -66,12 +66,12 @@ jobs:
           scheduled=os.environ['EVENT_NAME'] in ('schedule','push')
           # Newest eligible GEFS cycle takes priority. Publish short-range
           # previews before the expensive +240h/+384h background stage.
-          parameters=['T2'] if scheduled else shlex.split(os.environ['PARAMS'])
+          parameters=['T2','T850','T2 + Niederschlag'] if scheduled else [os.environ['PARAMS'].strip()]
           cycles=recent_cycles(model,count=2 if scheduled else 1)
           for index,run in enumerate(cycles):
               horizons=[48] if scheduled else [48,120]
               for horizon in horizons:
-                  if horizon==120:
+                  if horizon==120 and model=='GEFS':
                       # Probe the farthest step before requesting 1,302 GRIB
                       # subregions for a cycle not yet fully published by NOAA.
                       from ensembles import gefs_point, PLACES
@@ -120,13 +120,22 @@ jobs:
           from ensembles import gefs_point, PLACES
 
           model='GEFS'
-          place='Mühlberg (Elbe)'
+          import os
+          place=os.environ['PLACE']
           # Long-range point caches need a stable cycle across hourly jobs.
           # Pin to the most recent eligible 00 UTC run rather than restarting
           # from scratch every six hours when a new cycle becomes eligible.
           from datetime import timedelta
           eligible=recent_cycles(model,count=1)[0]
           run=eligible-timedelta(hours=eligible.hour)
+          # Keep a stable long-range cycle until the latest eligible cycle
+          # has a complete far-horizon control member.
+          try:
+              lat,lon=PLACES[place]
+              gefs_point(eligible,384,0,'t2',lat,lon)
+              run=eligible
+          except Exception as exc:
+              print(f'Latest long-range cycle not ready: {exc}',flush=True)
           lat,lon=PLACES[place]
           # First extend the three existing products to +240h. Then build
           # the full +384h set, including snow-depth increments and MSLP.
