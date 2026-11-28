@@ -1,0 +1,38 @@
+name: V4 development checks
+on:
+  push:
+    branches: [development/v4.0.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  codec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python development/v400/check_catalog.py
+      - run: python development/v400/benchmark_grid.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-grids
+          path: prototype-*.grid.gz
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Query DWD inventory
+        run: |
+          python development/v400/probe_dwd.py > inventory.json
+          cat inventory.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dwd-inventory
+          path: inventory.json
