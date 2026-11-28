@@ -13,10 +13,10 @@ from matplotlib.patches import Circle,FancyArrowPatch
 from PIL import Image
 from grid_codec import decode
 
-def render(model):
-    root=Path("real-grid-output")/model
+def render(model, product='t2', title='Temperatur in 2 m Höhe', lead=6, source_root='real-grid-output', output_root='signature-output'):
+    root=Path(source_root)/model
     meta=json.loads((root/"metadata.json").read_text())
-    grid,values=decode((root/"t2-006.grid.gz").read_bytes())
+    grid,values=decode((root/f"{product}-{lead:03d}.grid.gz").read_bytes())
     z=np.array([np.nan if v is None else v for v in values]).reshape(grid["height"],grid["width"])
     cold=LinearSegmentedColormap.from_list("cold",["#63208a","#2364c4","#a5e2ff"])(np.linspace(0,1,30))
     warm=LinearSegmentedColormap.from_list("warm",["#7bc66b","#ffe34b","#e54a27","#8b164d"])(np.linspace(0,1,45))
@@ -42,19 +42,19 @@ def render(model):
     renderer=fig.canvas.get_renderer()
     fig.text(brand.get_window_extent(renderer).x1/fig.bbox.width,(h+330)/total,"OST",fontsize=24,color="#58d9ff",weight="bold",va="center")
     fig.text(.96,(h+330)/total,model.upper(),ha="right",va="center",color="#58d9ff",fontsize=15,weight="bold")
-    fig.text(.04,(h+225)/total,"Temperatur in 2 m Höhe",color="white",fontsize=16,weight="bold")
+    fig.text(.04,(h+225)/total,title,color="white",fontsize=16,weight="bold")
     run=datetime.strptime(meta["run"],"%Y%m%d%H").replace(tzinfo=timezone.utc)
-    valid=run+timedelta(hours=6)
+    valid=run+timedelta(hours=lead)
     local=valid.astimezone(ZoneInfo("Europe/Berlin"))
-    fig.text(.04,(h+180)/total,f"Lauf {run:%d.%m.%Y %H} UTC  |  +6 h  |  Gültig {local:%d.%m.%Y %H:%M} "+("MESZ" if local.dst() else "MEZ"),color="#c8d8eb",fontsize=10)
+    fig.text(.04,(h+180)/total,f"Lauf {run:%d.%m.%Y %H} UTC  |  +{lead} h  |  Gültig {local:%d.%m.%Y %H:%M} "+("MESZ" if local.dst() else "MEZ"),color="#c8d8eb",fontsize=10)
     cbax=fig.add_axes([.06,78/total,.88,30/total])
     cb=fig.colorbar(plt.cm.ScalarMappable(norm=norm,cmap=cmap),cax=cbax,orientation="horizontal",ticks=np.arange(-30,46,5),extend="both")
     cb.ax.tick_params(colors="white",labelsize=8,length=3)
     cb.outline.set_edgecolor("#c8d8eb")
     fig.text(.04,18/total,"Daten: DWD ICON · Kartografie: Natural Earth · V4 Entwicklungsstand",color="#c8d8eb",fontsize=8)
     fig.text(.96,18/total,"°C",color="white",fontsize=10,ha="right")
-    out=Path("signature-output");out.mkdir(exist_ok=True)
-    path=out/f"{model}-temperature.png"
+    out=Path(output_root);out.mkdir(exist_ok=True)
+    path=out/f"{model}-{product}.png"
     fig.savefig(path,dpi=dpi,facecolor=fig.get_facecolor())
     plt.close(fig)
     with Image.open(path) as im:assert im.size==(w,total)
