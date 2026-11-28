@@ -16,7 +16,7 @@ def inspect(model,stamp):
         if field=="t":
             names=[n for n in names if "pressure-level" in n and re.search(r"_(500|850)_",n)]
         if field=="t_so":
-            names=[n for n in names if re.search(r"_(5|20|0?05|0?20)_",n)]
+            names=[n for n in names if "soil-level" in n]
         rows=[]
         for name in names:
             with urlopen(urljoin(root,name),timeout=120) as response:raw=bz2.decompress(response.read())
@@ -26,6 +26,9 @@ def inspect(model,stamp):
                 if gid is None:raise ValueError("Empty GRIB: "+name)
                 try:
                     meta={k:codes_get(gid,k) for k in ("units","shortName","typeOfLevel","level","stepType","startStep","endStep","dataDate","dataTime","validityDate","validityTime")}
+                    if field=="t_so":
+                        meta.update({k:codes_get(gid,k) for k in ("scaleFactorOfFirstFixedSurface","scaledValueOfFirstFixedSurface","typeOfFirstFixedSurface")})
+                        meta["depth_m"]=meta["scaledValueOfFirstFixedSurface"]*10**(-meta["scaleFactorOfFirstFixedSurface"])
                     if meta["units"]!="K":raise ValueError(str(meta))
                     z=np.asarray(codes_get_array(gid,"values"))
                     valid=z[np.isfinite(z)&(z>180)&(z<350)]
