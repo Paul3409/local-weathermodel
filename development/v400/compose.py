@@ -26,7 +26,7 @@ def render(model):
     relief=Image.open(Path("terrain-output")/model/"relief.png").convert("RGBA")
     w,h=geo.size
     dpi=200
-    total=h+440
+    total=h+500
     fig=plt.figure(figsize=(w/dpi,total/dpi),dpi=dpi,facecolor="#101e32")
     ax=fig.add_axes([0,160/total,1,h/total])
     ax.set_axis_off()
@@ -34,19 +34,19 @@ def render(model):
     for layer in (relief,geo):
         ax.imshow(layer,extent=(0,1,0,1),origin="upper",interpolation="bilinear",aspect="auto")
     ax.set_xlim(0,1);ax.set_ylim(0,1)
-    logo=fig.add_axes([.035,(h+205)/total,.065,120/total])
+    logo=fig.add_axes([.035,(h+280)/total,.065,100/total])
     logo.set_aspect("equal");logo.axis("off")
     logo.add_patch(Circle((.5,.5),.43,fill=False,edgecolor="#58d9ff",linewidth=2))
     logo.add_patch(FancyArrowPatch((.23,.5),(.84,.5),arrowstyle="-|>",mutation_scale=18,color="#58d9ff",linewidth=2))
-    brand=fig.text(.115,(h+270)/total,"Meteo",fontsize=24,color="white",weight="bold",va="center")
+    brand=fig.text(.115,(h+330)/total,"Meteo",fontsize=24,color="white",weight="bold",va="center")
     renderer=fig.canvas.get_renderer()
-    fig.text(brand.get_window_extent(renderer).x1/fig.bbox.width,(h+270)/total,"OST",fontsize=24,color="#58d9ff",weight="bold",va="center")
-    fig.text(.96,(h+270)/total,model.upper(),ha="right",va="center",color="#58d9ff",fontsize=15,weight="bold")
-    fig.text(.04,(h+215)/total,"Temperatur in 2 m Höhe",color="white",fontsize=16,weight="bold")
+    fig.text(brand.get_window_extent(renderer).x1/fig.bbox.width,(h+330)/total,"OST",fontsize=24,color="#58d9ff",weight="bold",va="center")
+    fig.text(.96,(h+330)/total,model.upper(),ha="right",va="center",color="#58d9ff",fontsize=15,weight="bold")
+    fig.text(.04,(h+225)/total,"Temperatur in 2 m Höhe",color="white",fontsize=16,weight="bold")
     run=datetime.strptime(meta["run"],"%Y%m%d%H").replace(tzinfo=timezone.utc)
     valid=run+timedelta(hours=6)
     local=valid.astimezone(ZoneInfo("Europe/Berlin"))
-    fig.text(.04,(h+177)/total,f"Lauf {run:%d.%m.%Y %H} UTC  |  +6 h  |  Gültig {local:%d.%m.%Y %H:%M} "+("MESZ" if local.dst() else "MEZ"),color="#c8d8eb",fontsize=10)
+    fig.text(.04,(h+180)/total,f"Lauf {run:%d.%m.%Y %H} UTC  |  +6 h  |  Gültig {local:%d.%m.%Y %H:%M} "+("MESZ" if local.dst() else "MEZ"),color="#c8d8eb",fontsize=10)
     cbax=fig.add_axes([.06,78/total,.88,30/total])
     cb=fig.colorbar(plt.cm.ScalarMappable(norm=norm,cmap=cmap),cax=cbax,orientation="horizontal",ticks=np.arange(-30,46,5),extend="both")
     cb.ax.tick_params(colors="white",labelsize=8,length=3)
