@@ -1,0 +1,120 @@
+{
+  "version": "3.6.0",
+  "status": "planned",
+  "groups": {
+    "temperature": [
+      "t2",
+      "dewpoint",
+      "utci",
+      "ground_surface",
+      "soil_5cm",
+      "soil_20cm",
+      "tmin_day",
+      "tmax_day",
+      "t850",
+      "t500",
+      "tchange24"
+    ],
+    "precipitation": [
+      "precip",
+      "precip6",
+      "precip12",
+      "precip24",
+      "ptype",
+      "snow",
+      "freshsnow",
+      "freshsnow6",
+      "freshsnow12",
+      "freshsnow24",
+      "snowchange24",
+      "snowline",
+      "freezing_rain",
+      "convective_precip",
+      "large_scale_precip"
+    ],
+    "wind": [
+      "gust",
+      "wind10",
+      "direction10",
+      "gust6",
+      "gust12",
+      "gust24",
+      "gust_run",
+      "wind100",
+      "wind850",
+      "wind500",
+      "wind300",
+      "shear1",
+      "shear6"
+    ],
+    "atmosphere": [
+      "mslp",
+      "mslpchange24",
+      "z500",
+      "cloud_total",
+      "cloud_low",
+      "cloud_mid",
+      "cloud_high",
+      "visibility",
+      "fog",
+      "ceiling",
+      "cloud_top",
+      "sunshine_day",
+      "pwat"
+    ],
+    "severe": [
+      "mlcape",
+      "cin",
+      "li",
+      "kindex",
+      "stp",
+      "scp",
+      "ehi",
+      "thunder",
+      "severe",
+      "hail",
+      "hail_size",
+      "heavy_rain",
+      "downburst",
+      "reflectivity",
+      "ww"
+    ],
+    "synoptic": [
+      "pressure_temperature",
+      "pressure_precip",
+      "pressure_wind",
+      "synoptic",
+      "cold_aloft",
+      "winter",
+      "snowfall",
+      "cape_cin",
+      "cape_shear",
+      "rain_pwat",
+      "storm",
+      "fog_wind"
+    ]
+  },
+  "models": [
+    "icon-d2",
+    "icon-eu"
+  ],
+  "intervals": {
+    "convective_precip": [
+      0,
+      6,
+      12,
+      24
+    ],
+    "large_scale_precip": [
+      0,
+      6,
+      12,
+      24
+    ],
+    "hazards_forward": [
+      0,
+      6,
+      24
+    ]
+  }
+}
