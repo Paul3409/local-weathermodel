@@ -27,8 +27,15 @@ def render(model):
     ax.add_feature(cf.RIVERS.with_scale("50m"),edgecolor="#10151c",linewidth=.35,alpha=.35,zorder=3)
     ax.add_feature(cf.LAKES.with_scale("50m"),facecolor="#10151c",edgecolor="none",alpha=.17,zorder=3)
     if model=="icon-d2":
-        source=shapereader.natural_earth("10m","cultural","admin_1_states_provinces_lines")
-        geoms=[r.geometry for r in shapereader.Reader(source).records() if r.attributes.get("adm0_a3")=="DEU" or r.attributes.get("admin")=="Germany"]
+        source=shapereader.natural_earth("10m","cultural","admin_1_states_provinces")
+        states=[]
+        for record in shapereader.Reader(source).records():
+            attrs={str(k).lower():str(v).strip().lower() for k,v in record.attributes.items()}
+            if attrs.get("adm0_a3")=="deu" or attrs.get("admin")=="germany" or attrs.get("iso_a2")=="de":
+                states.append(record.geometry)
+        from shapely.ops import unary_union
+        geoms=[unary_union([g.boundary for g in states]).difference(unary_union(states).boundary)] if states else []
+        print("German state polygons:",len(states),flush=True)
         if not geoms:
             raise ValueError("German state boundaries not found")
         ax.add_geometries(geoms,ccrs.PlateCarree(),facecolor="none",edgecolor="#28313b",linewidth=.28,alpha=.7,zorder=3)
