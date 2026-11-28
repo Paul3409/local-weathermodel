@@ -1,5 +1,6 @@
 """Direct temperature products on the shared V4 grid."""
 import bz2,json,re,tempfile
+from datetime import datetime,timedelta
 from pathlib import Path
 from urllib.request import urlopen
 from urllib.parse import urljoin
@@ -31,7 +32,9 @@ def load(model,stamp,field,kind,level,lead):
                 depth=codes_get(gid,"scaledValueOfFirstFixedSurface")*10**(-codes_get(gid,"scaleFactorOfFirstFixedSurface"))
                 if abs(depth-level/100)>1e-6:raise ValueError("Wrong soil depth")
             elif codes_get(gid,"level")!=level:raise ValueError("Wrong level")
-            if int(codes_get(gid,"endStep"))!=lead:raise ValueError("Wrong forecast lead")
+            valid=datetime.strptime(f'{codes_get(gid,"validityDate"):08d}{codes_get(gid,"validityTime"):04d}',"%Y%m%d%H%M")
+            expected=datetime.strptime(stamp,"%Y%m%d%H")+timedelta(hours=lead)
+            if valid!=expected:raise ValueError(f"Wrong forecast validity: {valid} != {expected}")
             lat,lon,z=[np.asarray(codes_get_array(gid,k)) for k in ("latitudes","longitudes","values")]
         finally:codes_release(gid)
     lon=(lon+180)%360-180
