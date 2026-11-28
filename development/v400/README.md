@@ -1,4 +1,4 @@
-# MeteoOST v3.6.0 – Advanced Weather
+# MeteoOST v4.0.0 – Advanced Weather
 
 Approved scope: 79 base products, not all verified. Production stays on v3.5.0 until acceptance. No synthetic fields in production.
 
