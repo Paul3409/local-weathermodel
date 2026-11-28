@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Prepare MeteoOst ensemble PNGs']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '45 * * * *'
 concurrency:
@@ -15,7 +19,7 @@ permissions:
 jobs:
   build:
     needs: eu
-    if: always() && !cancelled()
+    if: always() && !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
