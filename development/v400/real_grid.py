@@ -21,10 +21,10 @@ def sample(model):
     root = f"{BASE}{model}/grib/{stamp[-2:]}/t_2m/"
     candidates = [n for n in listing(root) if re.search("_"+stamp+r"_006(?:_|\.)",n)
                   and n.endswith(".grib2.bz2")]
-    grid = "icosahedral" if model == "icon-d2" else "regular-lat-lon"
+    grid = "regular-lat-lon"
     candidates = [n for n in candidates if grid in n and "single-level" in n]
     if len(candidates) != 1:
-        raise ValueError(f"Ambiguous temperature source: {candidates}")
+        raise ValueError(f"Expected exactly one regular-lat-lon temperature source for {model}: {candidates}")
     with urlopen(urljoin(root,candidates[0]),timeout=120) as response:
         data = bz2.decompress(response.read())
     with tempfile.TemporaryFile() as f:
