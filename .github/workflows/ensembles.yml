@@ -19,11 +19,6 @@ on:
         description: Exact place name (e.g. Mühlberg (Elbe))
         required: true
         default: Mühlberg (Elbe)
-      parameters:
-        description: Parameter(s), e.g. T850 or "T2 + Niederschlag"
-        required: true
-        default: T2
-
 permissions:
   contents: write
 
@@ -48,132 +43,47 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libeccodes0 libeccodes-dev
           pip install -r requirements.txt
-      - name: Generate the latest available ensemble PNGs
+      - name: Generate three +348h ensemble products
         env:
           MODEL: ${{ github.event.inputs.model || 'GEFS' }}
           PLACE: ${{ github.event.inputs.place || 'Mühlberg (Elbe)' }}
-          PARAMS: ${{ github.event.inputs.parameters || 'T2' }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           python - <<'PY'
           import os
-          import shlex
-          from ensemble_archive import generate, image_path
-          from model_cycles import recent_cycles
-
-          model=os.environ['MODEL']
-          place=os.environ['PLACE']
-          scheduled=os.environ['EVENT_NAME'] in ('schedule','push')
-          # Newest eligible GEFS cycle takes priority. Publish short-range
-          # previews before the expensive +240h/+384h background stage.
-          parameters=['T2','T850','T2 + Niederschlag'] if scheduled else [os.environ['PARAMS'].strip()]
-          cycles=recent_cycles(model,count=2 if scheduled else 1)
-          for index,run in enumerate(cycles):
-              horizons=[48] if scheduled else [48,120]
-              for horizon in horizons:
-                  if horizon==120 and model=='GEFS':
-                      # Probe the farthest step before requesting 1,302 GRIB
-                      # subregions for a cycle not yet fully published by NOAA.
-                      from ensembles import gefs_point, PLACES
-                      lat,lon=PLACES[place]
-                      try:
-                          gefs_point(run,120,0,'t2',lat,lon)
-                      except Exception as exc:
-                          print(f"NOT YET AVAILABLE {model} {run:%Y%m%d%H} +120h: {exc}")
-                          continue
-                  for param in parameters:
-                      path=image_path(model,place,param,run,horizon)
-                      if path.exists():
-                          print(f"EXISTS {path}")
-                          continue
-                      try:
-                          published=generate(model,place,run,horizon,param)
-                          if not published:
-                              print(f"DEFERRED {model} {run:%Y%m%d%H} {param} +{horizon}h")
-                      except Exception as exc:
-                          print(f"NOT READY {model} {run:%Y%m%d%H} {param} +{horizon}h: {exc}")
-          PY
-      - name: Commit generated PNGs
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p ensemble_png
-          git add ensemble_png/
-          if git diff --cached --quiet; then
-            echo "No complete new ensembles available yet"
-          else
-            git commit -m "data: publish completed MeteoOst ensemble PNGs"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
-
-      - name: Build latest GEFS +240h and +384h incrementally
-        if: ${{ (github.event.inputs.model || 'GEFS') == 'GEFS' }}
-        env:
-          PLACE: ${{ github.event.inputs.place || 'Mühlberg (Elbe)' }}
-        run: |
-          # Hourly follow-up reuses cached GEFS member values from the last
-          # worker. The short-range graphics were published in the step above.
-          timeout --signal=TERM --kill-after=30s 65m python - <<'PY' || echo "Long-range continuation deferred to next hourly run"
           from ensemble_archive import generate, image_path
           from model_cycles import recent_cycles
           from ensembles import gefs_point, PLACES
-
-          model='GEFS'
-          import os
+          model=os.environ['MODEL']
           place=os.environ['PLACE']
-          # Long-range point caches need a stable cycle across hourly jobs.
-          # Pin to the most recent eligible 00 UTC run rather than restarting
-          # from scratch every six hours when a new cycle becomes eligible.
-          from datetime import timedelta
-          eligible=recent_cycles(model,count=1)[0]
-          run=eligible-timedelta(hours=eligible.hour)
-          # Keep a stable long-range cycle until the latest eligible cycle
-          # has a complete far-horizon control member.
-          try:
-              lat,lon=PLACES[place]
-              gefs_point(eligible,384,0,'t2',lat,lon)
-              run=eligible
-          except Exception as exc:
-              print(f'Latest long-range cycle not ready: {exc}',flush=True)
+          horizon=348
+          parameters=['MSLP','T850','T2 + Niederschlag']
           lat,lon=PLACES[place]
-          # First extend the three existing products to +240h. Then build
-          # the full +384h set, including snow-depth increments and MSLP.
-          stages=[
-              (240,['T850','T2','T2 + Niederschlag']),
-              (384,['T850','T2','T2 + Niederschlag','Neuschnee','MSLP']),
-          ]
-          for horizon,parameters in stages:
-              missing=[p for p in parameters
-                       if not image_path(model,place,p,run,horizon).exists()]
-              if not missing:
-                  print(f"ALL READY {run:%Y%m%d%H} +{horizon}h",flush=True)
-                  continue
-              try:
-                  # A single valid control member is a cheap availability
-                  # probe, not a claim that all ensemble members exist.
-                  gefs_point(run,horizon,0,'t2',lat,lon)
-              except Exception as exc:
-                  print(f"NOT YET AVAILABLE {run:%Y%m%d%H} +{horizon}h: {exc}",flush=True)
-                  continue
-              for param in missing:
+          for run in recent_cycles(model,count=3):
+              if model=='GEFS':
                   try:
-                      result=generate(model,place,run,horizon,param)
-                      print(f"{'READY' if result else 'DEFERRED'} {run:%Y%m%d%H} +{horizon}h {param}",flush=True)
+                      gefs_point(run,horizon,0,'t2',lat,lon)
                   except Exception as exc:
-                      print(f"NOT READY {run:%Y%m%d%H} +{horizon}h {param}: {exc}",flush=True)
+                      print(f"NOT READY {run}: {exc}",flush=True)
+                      continue
+              for param in parameters:
+                  if image_path(model,place,param,run,horizon).exists():
+                      continue
+                  try:
+                      if not generate(model,place,run,horizon,param):
+                          print(f"DEFERRED {param}",flush=True)
+                  except Exception as exc:
+                      print(f"FAILED {param}: {exc}",flush=True)
+              break
           PY
-      - name: Publish long-range graphics and reusable GEFS point cache
-        if: ${{ (github.event.inputs.model || 'GEFS') == 'GEFS' }}
+      - name: Publish diagrams and reusable point cache
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p ensemble_png ensemble_cache
           git add ensemble_png/ ensemble_cache/
-          if git diff --cached --quiet; then
-            echo "No newly available +240h/+384h data"
-          else
-            git commit -m "data: publish GEFS long-range ensembles and point cache"
+          if ! git diff --cached --quiet; then
+            git commit -m "data: publish +348h ensembles and point cache"
             git pull --rebase origin main
             git push origin HEAD:main
           fi

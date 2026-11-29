@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 import numpy as np
 
 ROOT=Path(__file__).resolve().parent/"ensemble_png"
-HORIZONS={"GEFS":384,"ECMWF ENS":360}
-PARAMETERS=("MSLP","T850","T2","T2 + Niederschlag","Neuschnee")
+HORIZONS={"GEFS":348,"ECMWF ENS":348}
+PARAMETERS=("MSLP","T850","T2 + Niederschlag")
 
 def image_path(model,place,parameter,run,horizon):
     slug=lambda text:re.sub(r"[^a-z0-9]+","-",text.lower()).strip("-")
@@ -101,7 +101,7 @@ def fetch_cached(model,place,run,field,lat,lon,steps):
         # Persist regularly so a worker time limit does not waste all progress.
         for start in range(0,len(missing),96):
             batch=missing[start:start+96]
-            with ThreadPoolExecutor(max_workers=4) as pool:
+            with ThreadPoolExecutor(max_workers=6) as pool:
                 futures={pool.submit(gefs_point,run,steps[j],i,field,lat,lon):(i,j)
                          for i,j in batch}
                 for future in as_completed(futures):
