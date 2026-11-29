@@ -10,7 +10,7 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '45 * * * *'
+    - cron: '17,47 * * * *'
 concurrency:
   group: meteoost-pages-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, 'ensemble') }}
@@ -20,7 +20,7 @@ jobs:
   build:
     needs: eu
     if: always() && !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
-    timeout-minutes: 25
+    timeout-minutes: 55
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,16 +37,16 @@ jobs:
           restore-keys: |
             icon-d2-${{ hashFiles('scripts/build_icon_d2.py') }}-
       - name: Install ICON-D2 dependencies
-        if: steps.weather.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: steps.weather.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
         run: pip install numpy scipy matplotlib requests eccodes cartopy
       - name: Generate ICON-D2 maps
-        timeout-minutes: 22
-        if: steps.weather.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 45
+        if: steps.weather.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
         run: python scripts/build_icon_d2.py
       - name: Verify ICON-D2 products
         run: python -c "import json,pathlib; p=pathlib.Path('_site'); d=json.loads((p/'icon-d2/index.json').read_text()); assert all(sum(x.get('param') == k for x in d['products']) >= 24 for k in ('t2','gust','precip','rate','snow')); assert all((p/x['path']).stat().st_size > 1000 for x in d['products'])"
       - name: Save verified weather products
-        if: steps.weather.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: steps.weather.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
         uses: actions/cache/save@v4
         with:
           path: _site/icon-d2
@@ -62,7 +62,7 @@ jobs:
           path: _site
   eu:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 55
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -75,13 +75,13 @@ jobs:
           path: _site/icon-eu
           key: icon-eu-${{ hashFiles('scripts/build_icon_eu.py') }}-${{ github.run_id }}
           restore-keys: icon-eu-${{ hashFiles('scripts/build_icon_eu.py') }}-
-      - if: steps.eu.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - if: steps.eu.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
         run: |
           pip install numpy scipy matplotlib requests eccodes cartopy
           python scripts/build_icon_eu.py
       - run: python -c "import json,pathlib; p=pathlib.Path('_site'); d=json.loads((p/'icon-eu/index.json').read_text()); assert all(sum(x.get('param') == k for x in d['products']) >= 16 for k in ('t2','gust','precip','rate','snow')); assert all((p/x['path']).stat().st_size > 1000 for x in d['products'])"
       - uses: actions/cache/save@v4
-        if: steps.eu.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: steps.eu.outputs.cache-matched-key == '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
         with:
           path: _site/icon-eu
           key: icon-eu-${{ hashFiles('scripts/build_icon_eu.py') }}-${{ github.run_id }}
