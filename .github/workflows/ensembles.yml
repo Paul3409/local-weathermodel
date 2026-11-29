@@ -14,7 +14,7 @@ on:
         required: true
         default: GEFS
         type: choice
-        options: [GEFS, ECMWF ENS]
+        options: [GEFS]
       place:
         description: Exact place name (e.g. Mühlberg (Elbe))
         required: true
@@ -40,10 +40,8 @@ jobs:
           cache: pip
       - name: Install GRIB decoder and Python dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libeccodes0 libeccodes-dev
           pip install -r requirements.txt
-      - name: Generate three +348h ensemble products
+      - name: Generate three +384h ensemble products
         env:
           MODEL: ${{ github.event.inputs.model || 'GEFS' }}
           PLACE: ${{ github.event.inputs.place || 'Mühlberg (Elbe)' }}
@@ -55,10 +53,13 @@ jobs:
           from ensembles import gefs_point, PLACES
           model=os.environ['MODEL']
           place=os.environ['PLACE']
-          horizon=348
+          horizon=384
           parameters=['MSLP','T850','T2 + Niederschlag']
           lat,lon=PLACES[place]
           for run in recent_cycles(model,count=3):
+              if all(image_path(model,place,p,run,horizon).exists() for p in parameters):
+                  print(f'Already complete {run}',flush=True)
+                  break
               if model=='GEFS':
                   try:
                       gefs_point(run,horizon,0,'t2',lat,lon)
@@ -83,7 +84,7 @@ jobs:
           mkdir -p ensemble_png ensemble_cache
           git add ensemble_png/ ensemble_cache/
           if ! git diff --cached --quiet; then
-            git commit -m "data: publish +348h ensembles and point cache"
+            git commit -m "data: publish +384h ensembles and point cache"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
